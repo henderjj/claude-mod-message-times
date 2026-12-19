@@ -37,28 +37,12 @@ function two(n: number): string {
   return n < 10 ? `0${n}` : String(n)
 }
 
-function format(at: number, now: number): string {
+// ISO 8601 date and 24-hour time, in the session machine's time zone:
+// 2026-12-19 21:07
+function format(at: number): string {
   const when = new Date(at)
-  const isToday = new Date(now).toDateString() === when.toDateString()
-  try {
-    const time = when.toLocaleTimeString(undefined, {
-      hour: 'numeric',
-      minute: '2-digit',
-    })
-    if (isToday) return time
-    const day = when.toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      ...(new Date(now).getFullYear() === when.getFullYear()
-        ? {}
-        : { year: 'numeric' }),
-    })
-    return `${day}, ${time}`
-  } catch {
-    const time = `${two(when.getHours())}:${two(when.getMinutes())}`
-    if (isToday) return time
-    return `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())} ${time}`
-  }
+  const date = `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}`
+  return `${date} ${two(when.getHours())}:${two(when.getMinutes())}`
 }
 
 // Module variables start over on a reload; the stamps in $.state do not,
@@ -172,12 +156,12 @@ export const register: Register = on => {
     const row = await next(e)
     if (at === null) return row
     const { Box, Text } = $.ui.resolve(e)
-    const label = format(at, await $.clock.now())
+    const label = format(at)
 
     return (
       <Box flexDirection="column">
         {row}
-        <Text dimColor>{label}</Text>
+        <Text dimColor mono size="caption">{label}</Text>
       </Box>
     )
   })
@@ -188,11 +172,11 @@ export const register: Register = on => {
     const row = await next(e)
     if (at === null) return row
     const { Box, Text } = $.ui.resolve(e)
-    const label = format(at, await $.clock.now())
+    const label = format(at)
 
     return (
       <Box flexDirection="column">
-        <Text dimColor>{label}</Text>
+        <Text dimColor mono size="caption">{label}</Text>
         {row}
       </Box>
     )

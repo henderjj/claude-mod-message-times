@@ -48,7 +48,7 @@ const REPLY = {
   props: { text: 'Hi', isFirstOfReply: true },
 } as const
 
-const TIME = /\d{1,2}:\d{2}/
+const TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
 
 test('a message shows the time the history file gives it', async ($, on) => {
   on('session.info', () => ({ value: { transcriptPath: PATH } }))
@@ -92,10 +92,9 @@ test('a reply keeps the time of its first block', async ($, on) => {
   await clock.settle()
 
   // The reply's API id carries its first block's time, not a later one's.
-  const first = new Date('2026-12-19T09:05:07.000Z').toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+  const when = new Date('2026-12-19T09:05:07.000Z')
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const first = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())}`
   const ui = await $.ui.mount({ ...REPLY, surface: 'desktop', requestId: 'msg_1' })
   expect((await ui.find({ type: 'Text', text: TIME }))?.text).toBe(first)
   await ui.unmount()
