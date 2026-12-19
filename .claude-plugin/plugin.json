@@ -1,0 +1,7 @@
+{
+  "name": "message-times",
+  "version": "0.1.0",
+  "description": "Shows when each chat message was sent, read from the session's own history file",
+  "types": "./types/index.d.ts",
+  "license": "MIT"
+}

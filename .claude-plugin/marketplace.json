@@ -1,0 +1,5 @@
+{
+  "name": "claude-mod-message-times",
+  "owner": { "name": "henderjj" },
+  "plugins": [{ "name": "message-times", "source": "./" }]
+}
