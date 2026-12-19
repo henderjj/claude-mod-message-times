@@ -48,7 +48,7 @@ const REPLY = {
   props: { text: 'Hi', isFirstOfReply: true },
 } as const
 
-const TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
+const TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+$/
 
 test('a message shows the time the history file gives it', async ($, on) => {
   on('session.info', () => ({ value: { transcriptPath: PATH } }))
@@ -92,9 +92,7 @@ test('a reply keeps the time of its first block', async ($, on) => {
   await clock.settle()
 
   // The reply's API id carries its first block's time, not a later one's.
-  const when = new Date('2026-12-19T09:05:07.000Z')
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const first = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())}`
+  const first = '2026-12-19 09:05 UTC'
   const ui = await $.ui.mount({ ...REPLY, surface: 'desktop', requestId: 'msg_1' })
   expect((await ui.find({ type: 'Text', text: TIME }))?.text).toBe(first)
   await ui.unmount()
@@ -118,4 +116,56 @@ test('a message with no known time is drawn as it was', async ($, on) => {
   })
   expect(await later.find({ type: 'Text', text: TIME })).toBeUndefined()
   await later.unmount()
+})
+
+// Starts a session over the two-message history and answers the label the
+// prompt and the reply are drawn with.
+async function labels($: any, on: any): Promise<{ user?: string; reply?: string }> {
+  on('session.info', () => ({ value: { transcriptPath: PATH } }))
+  on('fs.read', (_: unknown, e: { offset?: number }) => {
+    const from = e.offset ?? 0
+    return { value: { base64: from === 0 ? base64Of(FILE) : '' } }
+  })
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  const clock = mock.clock(on, { now: Date.parse('2026-12-19T12:00:00.000Z') })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.settle()
+
+  const user = await $.ui.mount({ ...USER, surface: 'desktop', requestId: 'u-1' })
+  const userText = (await user.find({ type: 'Text', text: TIME }))?.text
+  await user.unmount()
+  const reply = await $.ui.mount({ ...REPLY, surface: 'desktop', requestId: 'msg_1' })
+  const replyText = (await reply.find({ type: 'Text', text: TIME }))?.text
+  await reply.unmount()
+  return { user: userText, reply: replyText }
+}
+
+test('with no time zone set, times show in the machine zone and say so', async ($, on) => {
+  const { user, reply } = await labels($, on)
+  expect(user).toBe('2026-12-19 09:05 UTC')
+  expect(reply).toBe('2026-12-19 09:05 UTC')
+})
+
+test('London in winter shows GMT', { options: { timeZone: 'Europe/London' } }, async ($, on) => {
+  expect((await labels($, on)).user).toBe('2026-12-19 09:05 GMT')
+})
+
+test('Paris shows CET', { options: { timeZone: 'Europe/Paris' } }, async ($, on) => {
+  expect((await labels($, on)).user).toBe('2026-12-19 10:05 CET')
+})
+
+test('New York shows EST', { options: { timeZone: 'America/New_York' } }, async ($, on) => {
+  expect((await labels($, on)).reply).toBe('2026-12-19 04:05 EST')
+})
+
+test('a zone with no short name shows its offset', { options: { timeZone: 'Asia/Kolkata' } }, async ($, on) => {
+  expect((await labels($, on)).user).toBe('2026-12-19 14:35 GMT+5:30')
+})
+
+test('a zone behind midnight moves the date back', { options: { timeZone: 'Pacific/Honolulu' } }, async ($, on) => {
+  expect((await labels($, on)).user).toBe('2026-12-18 23:05 HST')
+})
+
+test('an unknown time zone falls back to the machine zone', { options: { timeZone: 'Mars/Olympus' } }, async ($, on) => {
+  expect((await labels($, on)).user).toBe('2026-12-19 09:05 UTC')
 })

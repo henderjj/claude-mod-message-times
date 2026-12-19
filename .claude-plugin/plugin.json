@@ -1,7 +1,15 @@
 {
   "name": "message-times",
-  "version": "0.2.0",
-  "description": "Shows when each chat message was sent, read from the session's own history file",
+  "version": "0.3.0",
+  "description": "Shows when each chat message was sent, with its time zone, read from the session's own history file",
   "types": "./types/index.d.ts",
-  "license": "MIT"
+  "license": "MIT",
+  "userConfig": {
+    "timeZone": {
+      "type": "string",
+      "title": "Time zone",
+      "description": "IANA time zone to show times in, such as Europe/London or America/New_York. Leave empty to use the time zone of the machine the session runs on (UTC in a cloud session).",
+      "default": ""
+    }
+  }
 }

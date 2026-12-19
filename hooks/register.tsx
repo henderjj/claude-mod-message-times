@@ -33,16 +33,51 @@ function bytesOf(base64: string): Uint8Array {
   return bytes
 }
 
-function two(n: number): string {
-  return n < 10 ? `0${n}` : String(n)
+// The time zone the `timeZone` option names, if Intl knows it; otherwise
+// the machine's own (UTC in a cloud session). The label always says which.
+function zoneOf(option: unknown): string | undefined {
+  if (typeof option !== 'string' || option.trim() === '') return undefined
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: option.trim() })
+      .resolvedOptions().timeZone
+  } catch {
+    return undefined
+  }
 }
 
-// ISO 8601 date and 24-hour time, in the session machine's time zone:
-// 2026-12-19 21:07
-function format(at: number): string {
-  const when = new Date(at)
-  const date = `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}`
-  return `${date} ${two(when.getHours())}:${two(when.getMinutes())}`
+function zoneName(at: number, timeZone: string | undefined, locale: string): string {
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    timeZoneName: 'short',
+  }).formatToParts(at)
+  return parts.find(part => part.type === 'timeZoneName')?.value ?? ''
+}
+
+// A short name for the zone at that moment: British English names Europe's
+// zones (GMT, BST, CET), US English names North America's (EST, PDT); where
+// neither has a name, the offset from GMT (GMT+5:30).
+function label(at: number, timeZone: string | undefined): string {
+  const gb = zoneName(at, timeZone, 'en-GB')
+  if (!/^GMT[+-]/.test(gb)) return gb
+  const us = zoneName(at, timeZone, 'en-US')
+  return /^[A-Z]{2,5}$/.test(us) ? us : gb
+}
+
+// ISO 8601 date and 24-hour time, then the time zone:
+// 2026-12-19 21:07 GMT
+function format(at: number, timeZone: string | undefined): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(at)
+  const part = (type: string) => parts.find(p => p.type === type)?.value ?? ''
+  const date = `${part('year')}-${part('month')}-${part('day')}`
+  return `${date} ${part('hour')}:${part('minute')} ${label(at, timeZone)}`
 }
 
 // Module variables start over on a reload; the stamps in $.state do not,
@@ -131,8 +166,13 @@ function schedule($: EngineInterface) {
     })
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const timeZone = zoneOf(options.timeZone)
+
   on('session.start', ($, e, next) => {
+    if (timeZone === undefined && typeof options.timeZone === 'string' && options.timeZone.trim() !== '') {
+      $.ui.log(`message-times: unknown time zone "${options.timeZone}", showing the machine's own`)
+    }
     schedule($)
     return next(e)
   })
@@ -156,12 +196,12 @@ export const register: Register = on => {
     const row = await next(e)
     if (at === null) return row
     const { Box, Text } = $.ui.resolve(e)
-    const label = format(at)
+    const text = format(at, timeZone)
 
     return (
       <Box flexDirection="column">
         {row}
-        <Text dimColor mono size="caption">{label}</Text>
+        <Text dimColor mono size="caption">{text}</Text>
       </Box>
     )
   })
@@ -172,11 +212,11 @@ export const register: Register = on => {
     const row = await next(e)
     if (at === null) return row
     const { Box, Text } = $.ui.resolve(e)
-    const label = format(at)
+    const text = format(at, timeZone)
 
     return (
       <Box flexDirection="column">
-        <Text dimColor mono size="caption">{label}</Text>
+        <Text dimColor mono size="caption">{text}</Text>
         {row}
       </Box>
     )
